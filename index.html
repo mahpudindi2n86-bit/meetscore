@@ -41,10 +41,13 @@ progress{width:100%;height:7px;accent-color:var(--acc)}
 .err{color:var(--bad)}
 #cover{display:grid;place-content:center;min-height:80vh;text-align:center;gap:8px}
 .touch{display:none}
+a.btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:6px;padding:6px 9px;color:inherit;text-decoration:none;background:var(--card);min-height:34px}
+a.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
 /* HP / layar sentuh */
 @media (pointer:coarse){
   #app{padding:8px;font-size:15px}
   .touch{display:block}
+  a.btn{min-height:44px;padding:6px 12px}
   #main{padding-bottom:64px}
   #quickHide{position:fixed;right:10px;bottom:10px;z-index:2;padding:6px 18px;font-weight:700;box-shadow:0 2px 8px #0005}
   button,.filebtn{min-height:44px}
@@ -74,6 +77,16 @@ progress{width:100%;height:7px;accent-color:var(--acc)}
 
     <div class="touch mute">🔒 Jangan bagikan layar dari HP ini. Kandidat bisa melihat soal dan nilai.</div>
     <button id="quickHide" class="touch">Sembunyikan</button>
+
+    <section class="card">
+      <label>Link Google Meet<input id="meet" autocomplete="off" inputmode="url" placeholder="Tempel link atau kode, mis. abc-defg-hij"></label>
+      <div class="row">
+        <a id="meetOpen" class="btn primary" target="_blank" rel="noopener">Buka Google Meet</a>
+        <a id="meetNew" class="btn" href="https://meet.google.com/new" target="_blank" rel="noopener">Buat Meet Baru</a>
+      </div>
+      <div id="meetMsg" class="err" role="alert"></div>
+      <div class="touch mute">Agar tampil berdua: setelah Meet terbuka, buka daftar aplikasi terbaru, ketuk ikon Meet atau Chrome, pilih Layar terbagi (Split screen), lalu pilih yang satunya.</div>
+    </section>
 
     <section id="setup" class="card">
       <strong>Muat daftar pertanyaan</strong>
@@ -129,7 +142,7 @@ const app = document.getElementById('app');
 const $ = {};
 app.querySelectorAll('[id]').forEach(el => $[el.id] = el); // referensi tetap berlaku saat pindah ke jendela PiP
 
-const blank = () => ({questions: [], source: '', candidate: '', position: '', reviewer: '', final: '', dark: false});
+const blank = () => ({questions: [], source: '', meet: '', candidate: '', position: '', reviewer: '', final: '', dark: false});
 let state = blank();
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));
@@ -242,7 +255,8 @@ function show(editing) {
 }
 
 function render() {
-  for (const k of ['candidate', 'position', 'reviewer', 'final']) $[k].value = state[k];
+  for (const k of ['candidate', 'position', 'reviewer', 'final', 'meet']) $[k].value = state[k];
+  syncMeet();
   app.classList.toggle('dark', state.dark);
   $.theme.textContent = state.dark ? 'Light' : 'Dark';
   renderList(); updateSummary(); show(false);
@@ -305,7 +319,7 @@ $.reset.onclick = () => {
     return;
   }
   disarmReset();
-  state.candidate = ''; state.final = '';
+  state.candidate = ''; state.final = ''; state.meet = '';
   state.questions.forEach(q => { q.score = null; q.note = ''; });
   save(); render();
   $.msg.textContent = 'Skor, catatan, dan nama kandidat sudah dikosongkan.';
@@ -339,6 +353,28 @@ if (navigator.share) {
   };
 }
 
+// ---------- Google Meet ----------
+// Hanya kode/link meet.google.com yang diterima; teks undangan lengkap juga boleh
+function meetUrl(text) {
+  const t = String(text).trim();
+  const m = t.match(/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})(?![a-z-])/i) || t.match(/^([a-z]{3}-?[a-z]{4}-?[a-z]{3})$/i);
+  if (!m) return '';
+  const c = m[1].replace(/-/g, '').toLowerCase();
+  return `https://meet.google.com/${c.slice(0, 3)}-${c.slice(3, 7)}-${c.slice(7)}`;
+}
+let meetOpened = false; // bolak-balik ke Meet tidak perlu menutup layar
+function syncMeet() {
+  const url = meetUrl(state.meet);
+  if (url) $.meetOpen.href = url; else $.meetOpen.removeAttribute('href');
+  $.meetMsg.textContent = '';
+}
+$.meet.oninput = () => { state.meet = $.meet.value; syncMeet(); save(); };
+$.meetOpen.onclick = () => {
+  if (!$.meetOpen.hasAttribute('href')) { $.meetMsg.textContent = 'Isi dulu link atau kode Google Meet yang benar.'; return; }
+  meetOpened = true;
+};
+$.meetNew.onclick = () => { meetOpened = true; };
+
 // ---------- tampilan ----------
 $.theme.onclick = () => { state.dark = !state.dark; app.classList.toggle('dark', state.dark); $.theme.textContent = state.dark ? 'Light' : 'Dark'; save(); };
 function setHidden(h) { $.main.hidden = h; $.cover.hidden = !h; }
@@ -347,7 +383,7 @@ $.show.onclick = () => setHidden(false);
 $.quickHide.onclick = () => setHidden(true);
 // Di HP: tutup otomatis saat pindah aplikasi, agar isi tidak langsung tampil saat kembali
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && matchMedia('(pointer:coarse)').matches && !$.session.hidden) setHidden(true);
+  if (document.hidden && !meetOpened && matchMedia('(pointer:coarse)').matches && !$.session.hidden) setHidden(true);
 });
 const onKey = e => { if (e.key === 'Escape') setHidden(!$.main.hidden); };
 document.addEventListener('keydown', onKey);
