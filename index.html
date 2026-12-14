@@ -78,7 +78,7 @@ a.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weig
     <div class="touch mute">🔒 Jangan bagikan layar dari HP ini. Kandidat bisa melihat soal dan nilai.</div>
     <button id="quickHide" class="touch">Sembunyikan</button>
 
-    <section class="card">
+    <section class="card" id="meetCard">
       <label>Link Google Meet<input id="meet" autocomplete="off" inputmode="url" placeholder="Tempel link atau kode, mis. abc-defg-hij"></label>
       <div class="row">
         <a id="meetOpen" class="btn primary" target="_blank" rel="noopener">Buka Google Meet</a>
@@ -90,7 +90,7 @@ a.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weig
 
     <section id="setup" class="card">
       <strong>Muat daftar pertanyaan</strong>
-      <label>Upload file .txt<input type="file" id="file" accept=".txt,text/plain"></label>
+      <label id="fileRow">Upload file .txt<input type="file" id="file" accept=".txt,text/plain"></label>
       <label>atau tempel teks dari Notepad<textarea id="paste" rows="9" placeholder="[Integritas] Bagaimana sikap Anda jika diminta memanipulasi data? | 2&#10;Ceritakan pengalaman kerja Anda. | 1"></textarea></label>
       <div class="mute">1 baris = 1 pertanyaan (harus memakai "?"). Baris tanpa "?" dianggap judul dan tidak dinilai. Tanpa | poin = 1 poin. Perintah seperti "Ceritakan..." tanpa "?" tetap dihitung jika diakhiri | 1.</div>
       <div class="row">
@@ -383,7 +383,7 @@ $.show.onclick = () => setHidden(false);
 $.quickHide.onclick = () => setHidden(true);
 // Di HP: tutup otomatis saat pindah aplikasi, agar isi tidak langsung tampil saat kembali
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && !meetOpened && matchMedia('(pointer:coarse)').matches && !$.session.hidden) setHidden(true);
+  if (document.hidden && !window.AndroidApp && !meetOpened && matchMedia('(pointer:coarse)').matches && !$.session.hidden) setHidden(true);
 });
 const onKey = e => { if (e.key === 'Escape') setHidden(!$.main.hidden); };
 document.addEventListener('keydown', onKey);
@@ -410,6 +410,15 @@ $.pip.onclick = async () => {
   document.body.append(note);
   pipWindow.addEventListener('pagehide', () => { note.remove(); document.body.prepend(app); pipWindow = null; });
 };
+
+// Di dalam aplikasi Android: sebagian fitur browser diganti fungsi bawaan HP
+if (window.AndroidApp) {
+  ['meetCard', 'fileRow', 'download', 'hide', 'pip', 'quickHide'].forEach(id => $[id].remove());
+  app.querySelectorAll('.touch').forEach(n => n.remove());
+  $.copy.onclick = () => { AndroidApp.copy(summaryText()); $.msg.textContent = 'Ringkasan disalin.'; };
+  $.share.hidden = false;
+  $.share.onclick = () => AndroidApp.share(summaryText());
+}
 
 // Sesi dari versi lama: susun ulang agar baris judul tidak lagi dihitung
 if (!state.source && state.questions.length) {
